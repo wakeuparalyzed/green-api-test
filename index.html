@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GREEN-API Test Task</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 40px;
+            color: #333;
+        }
+        .container {
+            display: flex;
+            gap: 40px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .left-column {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            max-width: 350px;
+        }
+        .right-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        input, textarea, button {
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            width: 100%;
+        }
+        textarea {
+            resize: vertical;
+        }
+        button {
+            background-color: #f8f9fa;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #e2e6ea;
+        }
+        #responseArea {
+            flex-grow: 1;
+            min-height: 450px;
+            background-color: #fbfbfb;
+            font-family: monospace;
+            resize: none;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .mt-15 {
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Левая колонка с параметрами и методами -->
+        <div class="left-column">
+            
+            <!-- Авторизация -->
+            <div class="input-group">
+                <input type="text" id="idInstance" placeholder="idInstance">
+                <input type="text" id="apiTokenInstance" placeholder="ApiTokenInstance">
+            </div>
+
+            <!-- Базовые методы -->
+            <button onclick="callGetMethod('getSettings')" class="mt-15">getSettings</button>
+            <button onclick="callGetMethod('getStateInstance')">getStateInstance</button>
+
+            <!-- Отправка сообщения -->
+            <div class="input-group mt-15">
+                <input type="text" id="phoneMessage" placeholder="77771234567">
+                <textarea id="messageText" rows="3" placeholder="Hello World!"></textarea>
+            </div>
+            <button onclick="sendMessage()">sendMessage</button>
+
+            <!-- Отправка файла по ссылке -->
+            <div class="input-group mt-15">
+                <input type="text" id="phoneFile" placeholder="77771234567">
+                <input type="text" id="fileUrl" placeholder="https://my.site.com/img/horse.png">
+            </div>
+            <button onclick="sendFileByUrl()">sendFileByUrl</button>
+
+        </div>
+
+        <!-- Правая колонка с ответом -->
+        <div class="right-column">
+            <label for="responseArea">Ответ:</label>
+            <textarea id="responseArea" readonly></textarea>
+        </div>
+    </div>
+
+    <script>
+        // Базовый URL для запросов GREEN-API
+        const API_URL = 'https://api.green-api.com';
+
+        // Функция для получения доступов и проверки заполненности
+        function getCredentials() {
+            const idInstance = document.getElementById('idInstance').value.trim();
+            const apiTokenInstance = document.getElementById('apiTokenInstance').value.trim();
+            
+            if (!idInstance || !apiTokenInstance) {
+                alert('Пожалуйста, заполните поля idInstance и ApiTokenInstance');
+                return null;
+            }
+            return { idInstance, apiTokenInstance };
+        }
+
+        // Функция для вывода ответа в текстовое поле
+        function printResponse(data) {
+            const responseArea = document.getElementById('responseArea');
+            responseArea.value = JSON.stringify(data, null, 4);
+        }
+
+        // Универсальная функция для GET методов (getSettings, getStateInstance)
+        async function callGetMethod(methodName) {
+            const creds = getCredentials();
+            if (!creds) return;
+
+            const url = `${API_URL}/waInstance${creds.idInstance}/${methodName}/${creds.apiTokenInstance}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                printResponse(data);
+            } catch (error) {
+                printResponse({ error: error.message });
+            }
+        }
+
+        // Функция для отправки текстового сообщения
+        async function sendMessage() {
+            const creds = getCredentials();
+            if (!creds) return;
+
+            const phone = document.getElementById('phoneMessage').value.trim();
+            const message = document.getElementById('messageText').value;
+
+            if (!phone || !message) {
+                alert('Пожалуйста, укажите номер телефона и текст сообщения');
+                return;
+            }
+
+            const url = `${API_URL}/waInstance${creds.idInstance}/sendMessage/${creds.apiTokenInstance}`;
+            const payload = {
+                chatId: `${phone}@c.us`,
+                message: message
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                printResponse(data);
+            } catch (error) {
+                printResponse({ error: error.message });
+            }
+        }
+
+        // Функция для отправки файла по URL
+        async function sendFileByUrl() {
+            const creds = getCredentials();
+            if (!creds) return;
+
+            const phone = document.getElementById('phoneFile').value.trim();
+            const fileUrl = document.getElementById('fileUrl').value.trim();
+
+            if (!phone || !fileUrl) {
+                alert('Пожалуйста, укажите номер телефона и URL файла');
+                return;
+            }
+
+            // Извлекаем имя файла из URL или задаем стандартное
+            const fileName = fileUrl.substring(fileUrl.lastIndexOf('/') + 1) || 'downloaded_file';
+
+            const url = `${API_URL}/waInstance${creds.idInstance}/sendFileByUrl/${creds.apiTokenInstance}`;
+            const payload = {
+                chatId: `${phone}@c.us`,
+                urlFile: fileUrl,
+                fileName: fileName
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                printResponse(data);
+            } catch (error) {
+                printResponse({ error: error.message });
+            }
+        }
+    </script>
+</body>
+</html>
